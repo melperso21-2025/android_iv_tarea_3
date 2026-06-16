@@ -1,9 +1,11 @@
 package com.example.ismael_vanegas_tarea_3
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,14 +28,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.ismael_vanegas_tarea_3.ui.theme.Ismael_vanegas_tarea_3Theme
 
@@ -51,6 +59,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
+    var nombre by remember { mutableStateOf("") }
+    var peso by remember { mutableStateOf("") }
+    var altura by remember { mutableStateOf("") }
+    var mostrarError by remember { mutableStateOf(false) }
+
     val fondoGradiente = Brush.verticalGradient(
         colors = listOf(
             Color(0xFF1A1A2E),
@@ -97,8 +110,8 @@ fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
                 )
 
                 OutlinedTextField(
-                    value = "",
-                    onValueChange = { },
+                    value = nombre,
+                    onValueChange = { nombre = it },
                     label = { Text("Nombre completo") },
                     leadingIcon = {
                         Icon(imageVector = Icons.Default.Person, contentDescription = null)
@@ -121,14 +134,16 @@ fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
-                    value = "",
-                    onValueChange = { },
+                    value = peso,
+                    onValueChange = { peso = it },
                     label = { Text("Peso (kg)") },
                     leadingIcon = {
                         Icon(imageVector = Icons.Default.FitnessCenter, contentDescription = null)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    isError = mostrarError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -145,14 +160,16 @@ fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
-                    value = "",
-                    onValueChange = { },
+                    value = altura,
+                    onValueChange = { altura = it },
                     label = { Text("Altura (m)") },
                     leadingIcon = {
                         Icon(imageVector = Icons.Default.Height, contentDescription = null)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    isError = mostrarError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -169,7 +186,18 @@ fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { },
+                    onClick = {
+                        val pesoVal = peso.toDoubleOrNull()
+                        val alturaVal = altura.toDoubleOrNull()
+
+                        if (pesoVal == null || alturaVal == null || pesoVal <= 0 || alturaVal <= 0) {
+                            mostrarError = true
+                        } else {
+                            mostrarError = false
+                            val imc = pesoVal / (alturaVal * alturaVal)
+                            Log.d("IMC", "IMC calculado: $imc")
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -180,6 +208,15 @@ fun ImcCalculatorScreen(modifier: Modifier = Modifier) {
                     )
                 ) {
                     Text(text = "Calcular IMC →")
+                }
+
+                AnimatedVisibility(visible = mostrarError) {
+                    Text(
+                        text = "⚠️ Por favor, ingresa valores válidos",
+                        color = Color(0xFFFF5252),
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
             }
         }
