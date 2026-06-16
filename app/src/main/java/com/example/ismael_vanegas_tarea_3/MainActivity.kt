@@ -8,10 +8,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,10 +27,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +89,20 @@ private val colorFondo2 = Color(0xFF16213E)
 private val colorCard = Color(0xFF1F1F33)
 private val colorTextoClaro = Color(0xFFD1D5DB)
 
+fun colorPorCategoria(imc: Float): Color = when {
+    imc < 18.5f -> Color(0xFFFF5252)
+    imc < 25f -> Color(0xFF69F0AE)
+    imc < 30f -> Color(0xFFFFD740)
+    else -> Color(0xFFFF5252)
+}
+
+fun iconoPorCategoria(imc: Float): String = when {
+    imc < 18.5f -> "⚠️"
+    imc < 25f -> "✅"
+    imc < 30f -> "⚡"
+    else -> "🔴"
+}
+
 // Función para los colores de cada TextField — evita repetir el bloque colors = ...
 @Composable
 private fun coloresTextField(isError: Boolean = false) = OutlinedTextFieldDefaults.colors(
@@ -119,6 +135,20 @@ fun PantallaInicio(navController: NavController, modifier: Modifier = Modifier) 
     var peso by remember { mutableStateOf("") }
     var altura by remember { mutableStateOf("") }
     var mostrarError by remember { mutableStateOf(false) }
+    var mostrarAlertaAltura by remember { mutableStateOf(false) }
+    var nombrePendiente by remember { mutableStateOf("") }
+    var pesoPendiente by remember { mutableStateOf(0.0) }
+    var alturaPendiente by remember { mutableStateOf(0.0) }
+
+    val calcularYNavegar: (String, Double, Double) -> Unit = { nombreActual, pesoActual, alturaActual ->
+        val imc = pesoActual / (alturaActual * alturaActual)
+        Log.d("IMC", "Calculado: $imc")
+        val nombreEncoded = Uri.encode(nombreActual)
+        nombre = ""
+        peso = ""
+        altura = ""
+        navController.navigate("resultado/$nombreEncoded/${imc.toFloat()}")
+    }
 
     Box(
         modifier = modifier
@@ -133,7 +163,8 @@ fun PantallaInicio(navController: NavController, modifier: Modifier = Modifier) 
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = colorCard)
+            colors = CardDefaults.cardColors(containerColor = colorCard),
+            border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = if (mostrarError) 1f else 0f))
         ) {
             Column(
                 modifier = Modifier
@@ -142,18 +173,14 @@ fun PantallaInicio(navController: NavController, modifier: Modifier = Modifier) 
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Título
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(text = "⚖️", fontSize = 26.sp)
-                    Text(
-                        text = "Calculadora IMC",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
+                Text(
+                    text = "Calculadora IMC",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
 
                 Text(
                     text = "Ingresa tus datos",
@@ -222,11 +249,15 @@ fun PantallaInicio(navController: NavController, modifier: Modifier = Modifier) 
                             mostrarError = true
                         } else {
                             mostrarError = false
-                            val imc = pesoVal / (alturaVal * alturaVal)
-                            Log.d("IMC", "Calculado: $imc")
-                            // FIX: Uri.encode evita que espacios/caracteres rompan la ruta
-                            val nombreEncoded = Uri.encode(nombre.trim())
-                            navController.navigate("resultado/$nombreEncoded/${imc.toFloat()}")
+                            val nombreLimpio = nombre.trim()
+                            if (alturaVal > 2.5) {
+                                nombrePendiente = nombreLimpio
+                                pesoPendiente = pesoVal
+                                alturaPendiente = alturaVal
+                                mostrarAlertaAltura = true
+                            } else {
+                                calcularYNavegar(nombreLimpio, pesoVal, alturaVal)
+                            }
                         }
                     },
                     modifier = Modifier
@@ -253,11 +284,42 @@ fun PantallaInicio(navController: NavController, modifier: Modifier = Modifier) 
                 }
             }
         }
+
+        if (mostrarAlertaAltura) {
+            AlertDialog(
+                onDismissRequest = { mostrarAlertaAltura = false },
+                title = { Text("¿Altura correcta?") },
+                text = {
+                    Text(
+                        "Ingresaste una altura de ${"%.2f".format(alturaPendiente)} m. " +
+                            "Ese valor es poco habitual. Si querias ingresar centimetros, " +
+                            "usa formato en metros (por ejemplo, 1.68 en lugar de 168). " +
+                            "¿Deseas continuar de todos modos?"
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            mostrarAlertaAltura = false
+                            calcularYNavegar(nombrePendiente, pesoPendiente, alturaPendiente)
+                        }
+                    ) {
+                        Text("Si, continuar")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { mostrarAlertaAltura = false }) {
+                        Text("Revisar altura")
+                    }
+                }
+            )
+        }
     }
 }
 
 @Composable
 fun PantallaResultado(nombre: String, imc: Float, navController: NavController) {
+    val colorCategoria = colorPorCategoria(imc)
     val categoria = when {
         imc < 18.5f -> "Bajo peso"
         imc < 25f   -> "Peso normal"
@@ -310,7 +372,7 @@ fun PantallaResultado(nombre: String, imc: Float, navController: NavController) 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F3460))
+                    colors = CardDefaults.cardColors(containerColor = colorCategoria.copy(alpha = 0.15f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -322,7 +384,7 @@ fun PantallaResultado(nombre: String, imc: Float, navController: NavController) 
                             text = "%.1f".format(imc),
                             fontSize = 52.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = colorCategoria,
                             textAlign = TextAlign.Center
                         )
                         Text(
@@ -337,10 +399,15 @@ fun PantallaResultado(nombre: String, imc: Float, navController: NavController) 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
+                    text = iconoPorCategoria(imc),
+                    fontSize = 36.sp
+                )
+
+                Text(
                     text = categoria,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Gray,
+                    color = colorCategoria,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
                 )
